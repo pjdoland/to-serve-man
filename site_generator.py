@@ -41,7 +41,9 @@ logger = logging.getLogger("tsm.site")
 class SiteGenerator:
     """Generates static website from recipes."""
 
-    def __init__(self, recipes_dir: str = None, output_dir: str = None, base_url: str = None):
+    def __init__(
+        self, recipes_dir: str | None = None, output_dir: str | None = None, base_url: str | None = None
+    ):
         self.recipes_dir = Path(recipes_dir or config.RECIPES_DIR)
         self.output_dir = Path(output_dir or config.DOCS_DIR)
         self.base_url = (base_url if base_url is not None else config.BASE_URL).rstrip("/")
@@ -151,9 +153,9 @@ class SiteGenerator:
         defined_nums = {fn.num for fn in result.footnotes}
 
         headnotes_html = "\n".join(
-            self._render_callout_html(cleaned_lookup[id(b)], defined_nums)
+            self._render_callout_html(cleaned, defined_nums)
             for b in headnote_blocks
-            if cleaned_lookup[id(b)] is not None
+            if (cleaned := cleaned_lookup[id(b)]) is not None
         )
 
         parts: list[str] = []
@@ -191,24 +193,24 @@ class SiteGenerator:
         HTML (long-standing callout convention)."""
         out: list[str] = []
         tokens = list(tokenize_inline(text))
-        for i, (kind, payload) in enumerate(tokens):
-            if kind == "text":
-                out.append(payload)
-            elif kind == "ref":
-                # Adjacent refs (e.g. [^2][^3]) render as a run of superscripts
-                # that visually merges into one number. Insert a superscript
-                # comma so "2,3" reads as two distinct citations.
-                if i > 0 and tokens[i - 1][0] == "ref":
-                    out.append('<sup class="footnote-ref-sep">,</sup>')
-                if payload in defined_nums:
-                    out.append(
-                        f'<sup class="footnote-ref" id="fnref-{payload}">'
-                        f'<a href="#fn-{payload}">{payload}</a></sup>'
-                    )
-                else:
-                    out.append(f'<sup class="footnote-ref">{payload}</sup>')
-            else:
-                out.append(f"<em>{payload}</em>")
+        for i, token in enumerate(tokens):
+            match token:
+                case ("text", html):
+                    out.append(html)
+                case ("ref", num):
+                    # Adjacent refs (e.g. [^2][^3]) render as a run of superscripts
+                    # that visually merges into one number. Insert a superscript
+                    # comma so "2,3" reads as two distinct citations.
+                    if i > 0 and tokens[i - 1][0] == "ref":
+                        out.append('<sup class="footnote-ref-sep">,</sup>')
+                    if num in defined_nums:
+                        out.append(
+                            f'<sup class="footnote-ref" id="fnref-{num}"><a href="#fn-{num}">{num}</a></sup>'
+                        )
+                    else:
+                        out.append(f'<sup class="footnote-ref">{num}</sup>')
+                case ("italic", italic):
+                    out.append(f"<em>{italic}</em>")
         return "".join(out)
 
     def _render_callout_html(self, block: Callout, defined_nums: set[int]) -> str:
@@ -382,7 +384,7 @@ class SiteGenerator:
         title: str,
         recipes: list[Recipe],
         output_path: Path,
-        subtitle: str = None,
+        subtitle: str | None = None,
         facets: list[dict] | None = None,
         breadcrumbs: list[tuple[str, str | None]] | None = None,
         nav_active: str | None = None,
@@ -731,7 +733,7 @@ class SiteGenerator:
         logger.info(f"✓ Site generated successfully in {self.output_dir}/")
 
 
-def generate_site(recipes_dir: str = None, output_dir: str = None, base_url: str = None):
+def generate_site(recipes_dir: str | None = None, output_dir: str | None = None, base_url: str | None = None):
     """
     Convenience function to generate site.
 

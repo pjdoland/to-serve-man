@@ -57,8 +57,8 @@ def validate_recipes(collection: RecipeCollection | None = None, quiet_on_succes
     errors = collection.validate_all()
     if errors:
         logger.error(f"✗ Found validation errors in {len(errors)} recipes:\n")
-        for filepath, error_list in errors.items():
-            logger.error(f"  {filepath}:")
+        for recipe_path, error_list in errors.items():
+            logger.error(f"  {recipe_path}:")
             for error in error_list:
                 logger.error(f"    - {error}")
             logger.error("")
@@ -71,8 +71,13 @@ def validate_recipes(collection: RecipeCollection | None = None, quiet_on_succes
     return True
 
 
-def build_assets():
-    """Compile TypeScript and Tailwind CSS in parallel — independent pipelines."""
+def build_assets() -> bool:
+    """Compile TypeScript and Tailwind CSS in parallel (independent pipelines).
+
+    Returns False if either compile fails. static/js and tailwind.css are
+    gitignored build outputs, so a failed compile would otherwise ship a site
+    with missing or stale JS/CSS.
+    """
     jobs = [("build:ts", "TypeScript"), ("build:css", "Tailwind CSS")]
     procs: list[tuple[subprocess.Popen, str]] = []
     try:
@@ -86,22 +91,26 @@ def build_assets():
             )
     except FileNotFoundError:
         logger.warning("  ⚠ npm not found, skipping asset build")
-        return
+        return True
+    ok = True
     for proc, label in procs:
         _, stderr = proc.communicate()
         if proc.returncode == 0:
             logger.info(f"  ✓ {label} built")
         else:
             logger.error(f"  ✗ Error building {label}: {stderr.decode().strip()}")
+            ok = False
+    return ok
 
 
-def build_site(base_url: str = None, strict: bool = False):
+def build_site(base_url: str | None = None, strict: bool = False):
     """Generate static website. Fails the build on recipe load/validation
     errors so a YAML typo or missing required field can't silently ship a
     partial corpus to production. Under --strict, also fails on broken
     serve_with/pairs_with/uses cross-refs that today only warn."""
     try:
-        build_assets()
+        if not build_assets():
+            return False
         gen = SiteGenerator(base_url=base_url)
         if not validate_recipes(gen.collection, quiet_on_success=True):
             return False
@@ -163,7 +172,7 @@ def copy_pdf_to_site():
         return False
 
 
-def serve(host: str = "127.0.0.1", port: int = 8000, base_url: str = None):
+def serve(host: str = "127.0.0.1", port: int = 8000, base_url: str | None = None):
     """Run a local dev server with auto-rebuild on file change.
 
     Intentionally bypasses the validation gate that build_site enforces — a
@@ -207,7 +216,7 @@ def serve(host: str = "127.0.0.1", port: int = 8000, base_url: str = None):
         httpd.shutdown()
 
 
-def build_all(base_url: str = None, strict: bool = False):
+def build_all(base_url: str | None = None, strict: bool = False):
     """Generate both website and PDF."""
     bar = "=" * 60
     logger.info(f"{bar}\nBuilding everything...\n{bar}\n")

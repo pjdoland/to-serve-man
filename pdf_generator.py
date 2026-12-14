@@ -30,7 +30,7 @@ logger = logging.getLogger("tsm.pdf")
 class PDFGenerator:
     """Generates PDF cookbook from recipes."""
 
-    def __init__(self, recipes_dir: str = None, output_dir: str = None):
+    def __init__(self, recipes_dir: str | None = None, output_dir: str | None = None):
         self.recipes_dir = Path(recipes_dir or config.RECIPES_DIR)
         self.output_dir = Path(output_dir or config.OUTPUT_DIR)
         self.latex_dir = Path(config.LATEX_DIR)
@@ -111,18 +111,19 @@ class PDFGenerator:
         the backslashes we inject for `\\textsuperscript` / `\\textit`."""
         out: list[str] = []
         tokens = list(tokenize_inline(text))
-        for i, (kind, payload) in enumerate(tokens):
-            if kind == "text":
-                out.append(self.escape_latex(payload))
-            elif kind == "ref":
-                # Adjacent refs (e.g. [^2][^3]) print as two superscripted
-                # digits with no separator and visually merge into one number.
-                # A superscripted comma keeps them readable as "2,3".
-                if i > 0 and tokens[i - 1][0] == "ref":
-                    out.append("\\textsuperscript{,}")
-                out.append(f"\\textsuperscript{{{payload}}}")
-            else:
-                out.append(f"\\textit{{{self.escape_latex(payload)}}}")
+        for i, token in enumerate(tokens):
+            match token:
+                case ("text", text_payload):
+                    out.append(self.escape_latex(text_payload))
+                case ("ref", num):
+                    # Adjacent refs (e.g. [^2][^3]) print as two superscripted
+                    # digits with no separator and visually merge into one number.
+                    # A superscripted comma keeps them readable as "2,3".
+                    if i > 0 and tokens[i - 1][0] == "ref":
+                        out.append("\\textsuperscript{,}")
+                    out.append(f"\\textsuperscript{{{num}}}")
+                case ("italic", italic_payload):
+                    out.append(f"\\textit{{{self.escape_latex(italic_payload)}}}")
         return "".join(out)
 
     def _render_step_latex(self, step: Step) -> str:
@@ -395,7 +396,7 @@ class PDFGenerator:
         return False
 
 
-def generate_pdf(recipes_dir: str = None, output_dir: str = None) -> bool:
+def generate_pdf(recipes_dir: str | None = None, output_dir: str | None = None) -> bool:
     """
     Convenience function to generate PDF. Returns True on success.
 

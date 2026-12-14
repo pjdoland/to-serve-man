@@ -45,7 +45,7 @@ function init(): void {
       const badge = madeCount
         ? `<span class="text-xs text-cookbook-light italic ml-2">made ${madeCount}×</span>`
         : "";
-      return `<li><a href="${escapeHtml(r.url)}" class="block py-3 px-4 border border-cookbook-rule rounded hover:border-cookbook-accent no-underline text-cookbook-text">${escapeHtml(r.title)}${badge}</a></li>`;
+      return `<li><a href="${escapeHtml(r.url)}" class="block py-3 px-4 border border-cookbook-rule rounded-sm hover:border-cookbook-accent no-underline text-cookbook-text">${escapeHtml(r.title)}${badge}</a></li>`;
     }).join("");
   }
 

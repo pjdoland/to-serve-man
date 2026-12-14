@@ -1,9 +1,17 @@
 /* ==========================================
    Custom CSS for "To Serve Man" Cookbook
-   Hex literals live in tailwind.config.js; mirror them here as :root vars
+   Hex literals live in tailwind-input.css (@theme); mirror them here as :root vars
    so non-utility CSS doesn't drift from the design tokens.
    ========================================== */
 
+/*
+  Everything below lives in Tailwind v4's `utilities` cascade layer. This
+  sheet loads after tailwind.css, so its rules land after the generated
+  utilities in that layer and conflicts resolve by specificity, then source
+  order, the same as under v3. Left unlayered, every rule here would beat
+  every Tailwind utility regardless of specificity.
+*/
+@layer utilities {
 :root {
   --cb-bg: #fdfcfb;
   --cb-warm: #f5f1ec;          /* body surface wash (listings, hover) */
@@ -498,7 +506,7 @@
   font-size: 0.9rem;
   color: var(--cb-light);
 }
-.recipe-footnotes h2 { font-variant: small-caps; letter-spacing: 0.05em; font-size: 1rem; }
+.recipe-footnotes h2 { font-variant: small-caps; letter-spacing: 0.05em; font-size: 1rem; line-height: 2rem; }
 .recipe-footnotes ol { list-style: decimal; padding-left: 1.5rem; margin: 0; }
 .recipe-footnotes li { margin-bottom: 0.75rem; line-height: 1.5; }
 .recipe-footnotes li:last-child { margin-bottom: 0; }
@@ -1364,3 +1372,5 @@ body.print-card #tsm-toolbar { display: none !important; }
   .mt-24  { margin-top: 2rem; }
   .py-16  { padding-block: 1.5rem; }
 }
+
+} /* @layer utilities */

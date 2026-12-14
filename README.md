@@ -21,7 +21,7 @@ A personal cookbook system built with [Cooklang](https://cooklang.org/) that gen
 ### Prerequisites
 
 - Python 3.8 or higher
-- Node.js 16+ and npm (for TypeScript compilation)
+- Node.js 20+ and npm (for TypeScript and Tailwind CSS compilation)
   - macOS: `brew install node`
   - Ubuntu: `sudo apt-get install nodejs npm`
   - Windows: [Node.js installer](https://nodejs.org/)
@@ -105,8 +105,9 @@ Edit Markdown files in the `content/` directory:
 
 ### Styling
 
-- **Tailwind CSS** - Main styling framework (loaded via CDN)
-- **`static/css/custom.css`** - Custom CSS for components that need pseudo-elements or special styling
+- **Tailwind CSS v4** - Main styling framework, compiled from `static/css/tailwind-input.css` (design tokens live in its `@theme` block)
+- **`static/css/custom.css`** - Custom CSS for components that need pseudo-elements or special styling. It sits in Tailwind's `utilities` cascade layer so it and the utilities resolve by specificity and source order.
+- **Browser support** - Tailwind v4 needs Safari 16.4+, Chrome 111+, or Firefox 128+. Older browsers (for example iPads stuck on iPadOS 15) get an unstyled page.
 - **`latex/preamble.tex`** - PDF typography and layout
 - **`latex/closing.tex`** - PDF back matter
 
@@ -401,6 +402,7 @@ Dev extras (`pip install -e ".[dev]"`): ruff, mypy, watchfiles, pre-commit.
 
 **Node.js** (in `package.json`):
 - TypeScript - Type-safe JavaScript compilation
+- Tailwind CSS v4 (`@tailwindcss/cli`) - Utility CSS; design tokens live in `static/css/tailwind-input.css`
 
 ## Troubleshooting
 

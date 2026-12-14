@@ -13,8 +13,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "ruff>=0.6.0",
-    "mypy>=1.10",
+    "ruff>=0.17.0",
+    "mypy>=2.0",
     "watchfiles>=0.22",
     "pre-commit>=3.7",
     "types-PyYAML",

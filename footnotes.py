@@ -40,7 +40,9 @@ class ExtractResult:
     referenced: set[int]
 
 
-InlineToken = tuple[Literal["text", "ref", "italic"], str | int]
+# Tagged union so type checkers know a "ref" payload is an int and the
+# others are str. Consumers should `match` on the tuple to get that narrowing.
+InlineToken = tuple[Literal["text"], str] | tuple[Literal["ref"], int] | tuple[Literal["italic"], str]
 
 
 def extract(callouts: list[Callout]) -> ExtractResult:

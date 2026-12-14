@@ -11,7 +11,7 @@ import struct
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast, get_args
 
 import yaml
 from slugify import slugify
@@ -208,6 +208,9 @@ class Section:
     name: str
 
 
+CalloutKind = Literal["note", "tip", "warning"]
+
+
 @dataclass
 class Callout:
     """A `>note ...`, `>tip ...`, `>warning ...`, or bare `> ...` line — promoted to a styled aside.
@@ -216,12 +219,12 @@ class Callout:
     the small "NOTE" eyebrow (the box styling alone is enough signal).
     """
 
-    kind: Literal["note", "tip", "warning"]
+    kind: CalloutKind
     text: str
     labeled: bool = True
 
 
-CALLOUT_KINDS: tuple[Literal["note", "tip", "warning"], ...] = ("note", "tip", "warning")
+CALLOUT_KINDS: tuple[CalloutKind, ...] = get_args(CalloutKind)
 _CALLOUT_RE = re.compile(rf"^>({'|'.join(CALLOUT_KINDS)})\s+(.+)$", re.IGNORECASE)
 # Bare `> prose` (no kind word) is treated as an unlabeled note — used as a
 # Markdown-style headnote/blockquote. Must match after `>>` (sections) and the
@@ -235,6 +238,18 @@ class ParsedBody:
 
     ingredients: list[Ingredient]  # Deduplicated, in first-appearance order.
     blocks: list[Section | Step | Callout]
+
+
+def _fullmatch(pattern: re.Pattern[str], chunk: str) -> re.Match[str]:
+    """Full-match a chunk that TOKEN_RE already classified.
+
+    The per-kind patterns mirror TOKEN_RE's alternatives, so a miss means the
+    two have drifted apart; fail loudly instead of with an AttributeError.
+    """
+    m = pattern.fullmatch(chunk)
+    if m is None:
+        raise AssertionError(f"{pattern.pattern!r} does not fully match token {chunk!r}")
+    return m
 
 
 def _split_qty(raw: str) -> tuple[str, str]:
@@ -277,7 +292,10 @@ def parse_body(raw_content: str) -> ParsedBody:
             continue
         callout_match = _CALLOUT_RE.match(line)
         if callout_match:
-            blocks.append(Callout(kind=callout_match.group(1).lower(), text=callout_match.group(2).strip()))
+            # _CALLOUT_RE only matches the CALLOUT_KINDS alternatives, so the
+            # lowercased group is guaranteed to be a CalloutKind.
+            callout_kind = cast(CalloutKind, callout_match.group(1).lower())
+            blocks.append(Callout(kind=callout_kind, text=callout_match.group(2).strip()))
             continue
         bare_note = _BARE_NOTE_RE.match(line)
         if bare_note:
@@ -300,7 +318,7 @@ def parse_body(raw_content: str) -> ParsedBody:
             kind = match.lastgroup
             chunk = match.group()
             if kind == "ing_brace":
-                m = INGREDIENT_RE.fullmatch(chunk)
+                m = _fullmatch(INGREDIENT_RE, chunk)
                 name = m.group(1).strip()
                 qty, unit = _split_qty(m.group(2))
                 ing = Ingredient(name=name, qty=qty, unit=unit)
@@ -310,7 +328,7 @@ def parse_body(raw_content: str) -> ParsedBody:
                     seen_ingredients[key] = ing
                     ingredients_order.append(ing)
             elif kind == "ing":
-                m = INGREDIENT_NO_BRACE_RE.fullmatch(chunk)
+                m = _fullmatch(INGREDIENT_NO_BRACE_RE, chunk)
                 name = m.group(1).strip()
                 ing = Ingredient(name=name, from_braces=False)
                 tokens.append(ing)
@@ -319,13 +337,13 @@ def parse_body(raw_content: str) -> ParsedBody:
                     seen_ingredients[key] = ing
                     ingredients_order.append(ing)
             elif kind == "cw_brace":
-                m = COOKWARE_BRACE_RE.fullmatch(chunk)
+                m = _fullmatch(COOKWARE_BRACE_RE, chunk)
                 tokens.append(Cookware(name=m.group(1).strip()))
             elif kind == "cw":
-                m = COOKWARE_NO_BRACE_RE.fullmatch(chunk)
+                m = _fullmatch(COOKWARE_NO_BRACE_RE, chunk)
                 tokens.append(Cookware(name=m.group(1).strip()))
             elif kind == "timer":
-                m = TIMER_RE.fullmatch(chunk)
+                m = _fullmatch(TIMER_RE, chunk)
                 value, unit = _split_qty(m.group(1))
                 tokens.append(Timer(value=value, unit=unit))
             cursor = match.end()
@@ -548,7 +566,7 @@ class Recipe:
 class RecipeCollection:
     """Manages a collection of recipes."""
 
-    def __init__(self, recipes_dir: Path):
+    def __init__(self, recipes_dir: str | Path):
         self.recipes_dir = Path(recipes_dir)
         self.recipes: list[Recipe] = []
         # Per-file load failures (YAML parse errors, missing files, etc.)
